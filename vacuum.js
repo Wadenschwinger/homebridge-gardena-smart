@@ -128,9 +128,7 @@ class Vacuum {
         await api.matter.updateAccessoryState(UUID, cluster, attrs);
     };
     const sync = () =>
-      publish().catch(() =>
-        log.warn("Could not update Matter state"),
-      );
+      publish().catch(() => log.warn("Could not update Matter state"));
     client.on("connected", () => {
       this.connected = true;
       log.info("Connected to Gardena");

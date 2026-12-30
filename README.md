@@ -20,19 +20,21 @@ Sign in to the [Husqvarna Developer Portal](https://developer.husqvarnagroup.clo
 
 ## Install
 
+In the Homebridge web UI, open **Plugins** and search for `homebridge-gardena-smart-personal`. If it appears, select **Install** and continue to [Configure](#configure). If the package is unavailable in search, install the [GitHub Release](https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/latest) manually.
+
 Back up your Homebridge configuration. Run the command that matches your installation.
 
 **Docker or local installation** — If your plugins live in `/homebridge/node_modules`, run these commands inside the Homebridge container or environment.
 
 ```sh
 cd /homebridge
-npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.4.0.tar.gz
+npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.4.1/homebridge-gardena-smart-personal-0.4.1.tgz
 ```
 
 **Global npm installation** — Use the same Node.js environment as Homebridge.
 
 ```sh
-npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.4.0.tar.gz
+npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.4.1/homebridge-gardena-smart-personal-0.4.1.tgz
 ```
 
 Restart Homebridge. The installed package is called `homebridge-gardena-smart-personal`.

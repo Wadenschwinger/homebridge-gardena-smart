@@ -29,18 +29,18 @@
         "title": "Name",
         "type": "string",
         "default": "Robot mower",
-        "required": true
+        "minLength": 1
       },
       "clientId": {
         "title": "Application Key",
         "type": "string",
-        "required": true
+        "minLength": 1
       },
       "clientSecret": {
         "title": "Application Secret",
         "type": "string",
         "format": "password",
-        "required": true
+        "minLength": 1
       },
       "locationId": {
         "title": "Location ID (optional)",
@@ -63,6 +63,11 @@
         "type": "boolean",
         "default": false
       }
-    }
+    },
+    "required": [
+      "name",
+      "clientId",
+      "clientSecret"
+    ]
   }
 }

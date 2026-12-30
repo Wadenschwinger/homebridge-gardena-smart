@@ -32,6 +32,7 @@ class GardenaClient extends EventEmitter {
     this.expires = 0;
     this.services = {};
     this.closed = false;
+    this.shutdown = new AbortController();
     this.delay = 300000;
   }
   async auth() {
@@ -48,12 +49,16 @@ class GardenaClient extends EventEmitter {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body,
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.any([
+          this.shutdown.signal,
+          AbortSignal.timeout(15000),
+        ]),
       });
       if (!r.ok)
         throw new GardenaError(`Authentication failed (HTTP ${r.status})`);
       const d = await r.json();
-      if (!d.access_token) throw new GardenaError("Authentication returned no token");
+      if (!d.access_token)
+        throw new GardenaError("Authentication returned no token");
       this.token = d.access_token;
       this.expires =
         Date.now() + Math.max(30, (d.expires_in || 3600) - 300) * 1000;
@@ -64,6 +69,7 @@ class GardenaClient extends EventEmitter {
     return this.authPromise;
   }
   async request(method, path, body) {
+    if (this.closed) throw new GardenaError("Client stopped");
     const token = await this.auth();
     const r = await this.fetcher(API + path, {
       redirect: "error",
@@ -75,7 +81,10 @@ class GardenaClient extends EventEmitter {
         "Content-Type": "application/vnd.api+json",
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.any([
+        this.shutdown.signal,
+        AbortSignal.timeout(15000),
+      ]),
     });
     if (!r.ok) {
       if (r.status === 401) {
@@ -98,9 +107,7 @@ class GardenaClient extends EventEmitter {
         ? locations[0]
         : null;
     if (!location)
-      throw new GardenaError(
-        "Location missing or ambiguous. Set locationId.",
-      );
+      throw new GardenaError("Location missing or ambiguous. Set locationId.");
     this.locationId = location.id;
     const data = await this.request(
       "GET",
@@ -114,9 +121,7 @@ class GardenaClient extends EventEmitter {
         ? mowers[0]
         : null;
     if (!mower)
-      throw new GardenaError(
-        "Mower missing or ambiguous. Set deviceId.",
-      );
+      throw new GardenaError("Mower missing or ambiguous. Set deviceId.");
     const dev = mower.relationships?.device?.data?.id;
     if (!dev || !mower.id)
       throw new GardenaError("Missing device or service ID");
@@ -239,7 +244,9 @@ class GardenaClient extends EventEmitter {
   stop() {
     this.closed = true;
     clearTimeout(this.timer);
-    this.ws?.close();
+    this.shutdown.abort();
+    if (this.ws?.terminate) this.ws.terminate();
+    else this.ws?.close();
   }
 }
 module.exports = { GardenaClient, safeMessage };

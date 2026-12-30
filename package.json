@@ -1,7 +1,7 @@
 {
   "name": "homebridge-gardena-smart-personal",
-  "version": "0.4.0",
-  "description": "Gardena smart mower for Homebridge",
+  "version": "0.4.1",
+  "description": "Control GARDENA smart SILENO robotic lawn mowers with a HomeKit switch or Matter robot vacuum in Homebridge.",
   "main": "index.js",
   "engines": {
     "node": "^22 || ^24 || ^26",
@@ -14,7 +14,15 @@
     "test": "node --test"
   },
   "keywords": [
-    "homebridge-plugin"
+    "homebridge-plugin",
+    "supports-hap",
+    "supports-matter",
+    "gardena",
+    "sileno",
+    "robotic-mower",
+    "lawn-mower",
+    "homekit",
+    "matter"
   ],
   "license": "MIT",
   "files": [
@@ -22,5 +30,14 @@
     "index.js",
     "vacuum.js",
     "config.schema.json"
-  ]
+  ],
+  "author": "Wadenschwinger",
+  "homepage": "https://github.com/Wadenschwinger/homebridge-gardena-smart#readme",
+  "bugs": {
+    "url": "https://github.com/Wadenschwinger/homebridge-gardena-smart/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Wadenschwinger/homebridge-gardena-smart.git"
+  }
 }

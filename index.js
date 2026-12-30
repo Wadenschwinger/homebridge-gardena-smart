@@ -2,21 +2,27 @@
 const { GardenaClient, safeMessage } = require("./client");
 const { Vacuum, platform } = require("./vacuum");
 const alias = "GardenaSmart";
+function validDuration(seconds) {
+  return (
+    Number.isInteger(seconds) &&
+    seconds >= 60 &&
+    seconds <= 86400 &&
+    seconds % 60 === 0
+  );
+}
+
 class GardenaMower {
   constructor(log, config, api) {
     const hap = api.hap;
+    this.hap = hap;
     this.log = log;
-    this.name = config.name || "Robot mower";
+    this.name =
+      (typeof config.name === "string" && config.name.trim()) || "Robot mower";
     this.duration = Number(config.mowingDurationSeconds ?? 10800);
-    if (
-      !Number.isInteger(this.duration) ||
-      this.duration < 60 ||
-      this.duration > 86400 ||
-      this.duration % 60 !== 0
-    )
-      throw Error(
-        "mowingDurationSeconds must be a multiple of 60 between 60 and 86400",
-      );
+    if (!validDuration(this.duration)) {
+      log.error("Invalid mowing duration. Mower controls disabled.");
+      return;
+    }
     this.running = null;
     this.battery = null;
     this.online = false;
@@ -88,14 +94,13 @@ class GardenaMower {
     );
   }
   update(s) {
+    const hap = this.hap;
     const a = s.MOWER?.attributes || {},
       b = s.COMMON?.attributes || {};
     if (this.wasOffline !== this.client.offline) {
       this.wasOffline = this.client.offline;
       this.log.info(
-        this.wasOffline
-          ? "Mower offline, commands disabled"
-          : "Mower online",
+        this.wasOffline ? "Mower offline, commands disabled" : "Mower online",
       );
     }
     const act = a.activity?.value;
@@ -127,20 +132,38 @@ class GardenaMower {
     }
   }
   getServices() {
+    if (!this.switch) return [];
     return [this.info, this.switch, this.batteryService];
   }
 }
 // Homebridge detects static and dynamic platforms by their instance methods.
 class GardenaPlatform {
   constructor(log, config, api) {
-    const mode = config.mode ?? "switch";
+    const mode = config?.mode ?? "switch";
+    const credentials = [config?.clientId, config?.clientSecret];
+    if (
+      !credentials.every((value) => typeof value === "string" && value.trim())
+    ) {
+      log.error("Set an application key and secret to enable the mower.");
+      return;
+    }
+    const seconds = config.mowingDurationSeconds ?? 10800;
+    if (!validDuration(seconds)) {
+      log.error(
+        "Use a mowing duration of 60 to 86400 seconds in whole minutes.",
+      );
+      return;
+    }
     if (mode === "vacuum") return new Vacuum(log, config, api, alias);
-    if (mode !== "switch") throw Error("mode must be switch or vacuum");
+    if (mode !== "switch") {
+      log.error("Mower mode must be switch or vacuum.");
+      return;
+    }
     this.mower = new GardenaMower(log, config, api);
   }
 
   accessories(callback) {
-    callback([this.mower]);
+    callback(this.mower ? [this.mower] : []);
   }
 }
 

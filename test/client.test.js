@@ -44,7 +44,10 @@ function fixture() {
             type: "COMMON",
             id: "common:1",
             relationships: { device: { data: { id: "dev" } } },
-            attributes: { batteryLevel: { value: 82 }, rfLinkState: { value: "ONLINE" } },
+            attributes: {
+              batteryLevel: { value: 82 },
+              rfLinkState: { value: "ONLINE" },
+            },
           },
         ],
       });
@@ -150,7 +153,10 @@ test("unknown radio state and shutdown block commands", async () => {
   common.rfLinkState = { value: "ONLINE" };
   c.stop();
   await assert.rejects(c.command(true, 60), /offline/);
-  assert.equal(requests.some(({ opt }) => opt.method === "PUT"), false);
+  assert.equal(
+    requests.some(({ opt }) => opt.method === "PUT"),
+    false,
+  );
 });
 
 test("credentials never follow HTTP redirects and logs omit raw errors", async () => {
