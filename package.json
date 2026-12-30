@@ -1,0 +1,26 @@
+{
+  "name": "homebridge-gardena-smart-personal",
+  "version": "0.3.3",
+  "description": "Gardena smart mower for Homebridge",
+  "main": "index.js",
+  "engines": {
+    "node": "^22 || ^24 || ^26",
+    "homebridge": "^2.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "homebridge-plugin"
+  ],
+  "license": "MIT",
+  "files": [
+    "client.js",
+    "index.js",
+    "vacuum.js",
+    "config.schema.json"
+  ]
+}

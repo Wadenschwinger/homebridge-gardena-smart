@@ -1,0 +1,38 @@
+{
+  "pluginAlias": "GardenaSmartMower",
+  "pluginType": "accessory",
+  "singular": false,
+  "headerDisplay": "Gardena smart system API v2. Das Einschalten startet eine zeitlich begrenzte Fahrt, Ausschalten parkt bis zum nächsten Termin.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Mähroboter",
+        "required": true
+      },
+      "clientId": {
+        "title": "Application Key",
+        "type": "string",
+        "required": true
+      },
+      "clientSecret": {
+        "title": "Application Secret",
+        "type": "string",
+        "format": "password",
+        "required": true
+      },
+      "locationId": { "title": "Standort-ID (optional)", "type": "string" },
+      "deviceId": { "title": "Mäher-ID (optional)", "type": "string" },
+      "mowingDurationSeconds": {
+        "title": "Mähdauer in Sekunden",
+        "type": "integer",
+        "default": 10800,
+        "minimum": 60,
+        "maximum": 86400,
+        "multipleOf": 60
+      }
+    }
+  }
+}
