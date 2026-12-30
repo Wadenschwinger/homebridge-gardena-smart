@@ -1,95 +1,108 @@
-# GARDENA smart Mäher für Homebridge
+# GARDENA smart mowers for Homebridge
 
-Dieses inoffizielle Plugin zeigt einen GARDENA smart Mähroboter und seinen Akkustand in Apple Home an. Wähle **eine** Variante pro Mäher.
+Control a GARDENA smart robotic mower from Apple Home and check its battery level. This unofficial Homebridge plugin lets you choose how the mower appears.
 
-- **HomeKit-Schalter** für Start und Parken. Das ist der einfachste Einstieg.
-- **Matter** für zusätzliche Befehle wie Pause und Fortsetzen. Apple Home zeigt den Mäher dabei als Saugroboter an.
+| Mode | Apple Home device | Controls |
+| --- | --- | --- |
+| `switch` (default) | HomeKit switch | Turn on to mow for a fixed time. Turn off to park until the next scheduled run. |
+| `vacuum` | Matter robot vacuum | Start, pause, resume the GARDENA schedule, or return to the dock. |
 
-> **Achtung** — Einschalten bzw. „Reinigen“ kann den echten Mäher sofort starten, auch per Siri oder Automation. Prüfe vor dem ersten Start die Mähfläche und beaufsichtige den Test. Ein bestätigter API-Befehl garantiert keine Bewegung oder Abschaltung. Nutze zum Notstopp die Stopptaste am Gerät.
+> [!WARNING]
+> Turning on the switch or starting a cleaning cycle can start the real mower, including through Siri and automations. Check the lawn and supervise the first run. An accepted command does not confirm that the mower has started or stopped. Use the physical stop button in an emergency.
 
-## 1. Zugang vorbereiten
+## Requirements
 
-Du brauchst Homebridge 2, eine dazu passende Node.js-Version (22, 24 oder 26), einen GARDENA smart Mäher mit Gateway und Internetzugang.
+- Homebridge 2 with a compatible Node.js version (22, 24 or 26).
+- A GARDENA smart mower, its gateway and internet access.
+- For vacuum mode, Homebridge with external Matter accessory support and a compatible Matter controller.
 
-1. Melde dich im [Husqvarna Developer Portal](https://developer.husqvarnagroup.cloud/) mit dem Konto an, das Zugriff auf den Mäher hat.
-2. Erstelle eine Anwendung und aktiviere die **Authentication API** und die [GARDENA smart system API](https://developer.husqvarnagroup.cloud/apis/GARDENA+smart+system+API).
-3. Halte den Application Key (`clientId`) und das Application Secret (`clientSecret`) bereit. Trage beide nur lokal in Homebridge ein. Schütze auch die Backups der Konfiguration.
+Sign in to the [Husqvarna Developer Portal](https://developer.husqvarnagroup.cloud/) with the account that manages the mower. Create an application and enable both the **Authentication API** and the [GARDENA smart system API](https://developer.husqvarnagroup.cloud/apis/GARDENA+smart+system+API). Keep your application key and secret private, including in configuration backups.
 
-## 2. Installieren
+## Install
 
-Sichere zuerst deine Homebridge-Konfiguration. Öffne das Terminal der Homebridge-Umgebung. Bei Docker führst du den Befehl im Homebridge-Container aus. Wenn dein Plugin-Verzeichnis unter `/homebridge/node_modules` liegt, verwende
+Back up your Homebridge configuration. Run the command that matches your installation.
+
+**Docker or local installation** — If your plugins live in `/homebridge/node_modules`, run these commands inside the Homebridge container or environment.
 
 ```sh
 cd /homebridge
-npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.3.3.tar.gz
+npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.4.0.tar.gz
 ```
 
-Bei einer globalen npm-Installation von Homebridge verwende stattdessen im selben Node.js-Umfeld
+**Global npm installation** — Use the same Node.js environment as Homebridge.
 
 ```sh
-npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.3.3.tar.gz
+npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/archive/refs/tags/v0.4.0.tar.gz
 ```
 
-Der Paketname lautet `homebridge-gardena-smart-personal`. Starte Homebridge neu.
+Restart Homebridge. The installed package is called `homebridge-gardena-smart-personal`.
 
-## 3. Als HomeKit-Schalter einrichten
+## Configure
 
-Öffne in der Homebridge-Oberfläche unter **Plugins** die Einstellungen des Plugins. Gib Name, Application Key und Application Secret ein. Alternativ füge folgendes Objekt in die bestehende Liste `accessories` der Homebridge-Konfiguration ein und ersetze die Platzhalter.
+In **Plugins**, open the plugin settings. Choose **Simple switch (HomeKit)** or **Robot vacuum (Matter)** under **Expose mower as**. Enter your application key and secret, save, and restart Homebridge.
+
+If you prefer editing JSON, add one entry per mower to the existing `platforms` array in `config.json`. Replace the placeholders locally.
 
 ```json
 {
-  "accessory": "GardenaSmartMower",
-  "name": "Mähroboter",
-  "clientId": "DEIN_APPLICATION_KEY",
-  "clientSecret": "DEIN_APPLICATION_SECRET",
+  "platform": "GardenaSmart",
+  "name": "Robot mower",
+  "mode": "switch",
+  "clientId": "YOUR_APPLICATION_KEY",
+  "clientSecret": "YOUR_APPLICATION_SECRET",
   "mowingDurationSeconds": 1800
 }
 ```
 
-Speichere die Einstellungen und starte Homebridge neu. Prüfe im Log, ob „Gardena-Ereignisstream verbunden“ erscheint. Kontrolliere zuerst den Akkustand in Apple Home. **Ein** startet im Beispiel eine Fahrt für 30 Minuten. **Aus** parkt bis zum nächsten geplanten Termin.
+Check the battery in Apple Home before testing the switch. With this example, turning it on starts a 30-minute run.
 
-### Optionale Einstellungen für beide Varianten
+### Use a Matter robot vacuum
 
-| Feld | Bedeutung |
-| --- | --- |
-| `mowingDurationSeconds` | Dauer in ganzen Minuten, angegeben in Sekunden. Erlaubt sind 60 bis 86400 in 60er-Schritten. Ohne Angabe gelten 10800 Sekunden (3 Stunden). |
-| `locationId` | Bei mehreren Standorten die ID des gewünschten Standorts aus `GET /locations` der GARDENA API v2. |
-| `deviceId` | Bei mehreren Mähern die Geräte-ID aus `relationships.device.data.id` des passenden `MOWER`-Eintrags in `GET /locations/{locationId}`. |
-
-## Alternative zu Schritt 3 — Matter
-
-Diese Variante erfordert eine Homebridge-Version mit Matter-Unterstützung für externe Geräte und einen kompatiblen Matter-Controller. Entferne einen vorhandenen Schalter für denselben Mäher und überprüfe zugehörige Automationen.
-
-Für ausschließlich externe Matter-Geräte setze in der bestehenden Konfiguration unter `bridge.matter` die Werte `enabled` auf `false` und `externalsOnly` auf `true`. Wenn du bereits eine Matter-Bridge nutzt, behalte deren Einstellungen bei. Füge folgendes Objekt in die Liste `platforms` ein.
+Change the same entry to `"mode": "vacuum"`. For example, the following configuration lets you pair and inspect the device while keeping Matter start and resume commands disabled.
 
 ```json
 {
-  "platform": "SilenoVacuum",
-  "name": "Mähroboter",
-  "clientId": "DEIN_APPLICATION_KEY",
-  "clientSecret": "DEIN_APPLICATION_SECRET",
+  "platform": "GardenaSmart",
+  "name": "Robot mower",
+  "mode": "vacuum",
+  "clientId": "YOUR_APPLICATION_KEY",
+  "clientSecret": "YOUR_APPLICATION_SECRET",
   "mowingDurationSeconds": 1800,
   "allowStart": false
 }
 ```
 
-Ersetze die Platzhalter, speichere und starte Homebridge neu. Kopple das Gerät über seinen eigenen Matter-Code in Apple Home. Start und Fortsetzen sind standardmäßig gesperrt. Aktiviere sie bei Bedarf mit `"allowStart": true` und starte Homebridge erneut. Bestehende GARDENA-Zeitpläne bleiben unabhängig davon aktiv.
+1. If you only use external Matter devices, set `enabled` to `false` and `externalsOnly` to `true` under `bridge.matter`. Keep your existing Matter bridge settings if you already use one.
+2. Restart Homebridge and pair the mower in Apple Home using its individual Matter setup code.
+3. To enable **Clean** and **Resume**, set `allowStart` to `true` and restart. This option applies only to vacuum mode. Existing GARDENA schedules remain active independently.
 
-| Befehl | Wirkung |
+| Vacuum command | Mower action |
 | --- | --- |
-| Reinigen | Start für die konfigurierte Dauer. Der Modus „Kurz“ begrenzt sie auf höchstens 30 Minuten. |
-| Pause | Parken bis auf Widerruf |
-| Fortsetzen | GARDENA-Zeitplan wieder aktivieren |
-| Zur Station | Parken bis zum nächsten geplanten Termin |
+| Clean | Mow for the configured duration. Quick mode caps the run at 30 minutes. |
+| Pause | Park until further notice. |
+| Resume | Return to the GARDENA schedule. |
+| Go home | Park until the next scheduled run. |
 
-## Falls der Mäher nicht reagiert
+### Optional settings
 
-- **HTTP 401 oder 403** — Prüfe Key, Secret, Konto und beide API-Freigaben.
-- **Auswahl nicht eindeutig** — Ergänze die passende Standort- oder Geräte-ID.
-- **Offline** — Prüfe Gateway und Funkverbindung in der GARDENA-App. Bei getrenntem Ereignisstream oder fehlender Online-Meldung sind Befehle gesperrt. Der Matter-Akkustand kann veraltet sein. Nach einer Trennung wartet das Plugin zunächst fünf Minuten bis zum nächsten Verbindungsversuch.
+| Setting | When to use it |
+| --- | --- |
+| `mowingDurationSeconds` | Defaults to 10800 seconds (3 hours). Use a multiple of 60 from 60 to 86400. |
+| `locationId` | For multiple locations, choose the location ID from the GARDENA API v2 response to `GET /locations`. |
+| `deviceId` | For multiple mowers, use `relationships.device.data.id` from the matching `MOWER` entry in `GET /locations/{locationId}`. |
 
-## Entwicklung
+### Upgrade or change modes
 
-Im geklonten Repository installieren `npm ci` und anschließend `npm test` die Abhängigkeiten und führen die Tests mit simulierten Antworten aus. Dabei erhält kein echter Mäher Befehle. Veröffentliche in Fehlerberichten keine Konfiguration, Geräte-IDs, Kopplungscodes oder vollständigen Logs.
+Existing `GardenaSmartMower` accessories and `SilenoVacuum` platforms still work. To use the selector, replace the old entry with one `GardenaSmart` platform entry, keeping your credentials, IDs and duration. Remove the old entry before restarting to avoid duplicate controls. Check pairing and automations after switching modes.
 
-Lizenz [MIT](LICENSE)
+## Troubleshooting
+
+- **HTTP 401 or 403** — Check your credentials, account access and both API permissions.
+- **Missing or ambiguous location or mower** — Set the corresponding ID above.
+- **Offline** — Check the gateway and radio connection in the GARDENA app. Commands are blocked when the event stream disconnects or the mower has no confirmed online status. The Matter battery reading may be stale. The first reconnection attempt follows a five-minute delay.
+
+## Development
+
+Run `npm ci` and then `npm test` in a clone of the repository. Tests use simulated responses and send no commands to a real mower. Keep credentials, configuration files, device IDs, pairing codes and full logs out of issue reports.
+
+[MIT license](LICENSE)

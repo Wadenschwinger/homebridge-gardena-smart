@@ -7,7 +7,7 @@ class GardenaError extends Error {}
 function safeMessage(error) {
   return error instanceof GardenaError
     ? error.message
-    : "Verbindung oder Antwort ungültig";
+    : "Connection failed or invalid response";
 }
 
 class GardenaClient extends EventEmitter {
@@ -51,9 +51,9 @@ class GardenaClient extends EventEmitter {
         signal: AbortSignal.timeout(15000),
       });
       if (!r.ok)
-        throw new GardenaError(`Authentifizierung fehlgeschlagen (HTTP ${r.status})`);
+        throw new GardenaError(`Authentication failed (HTTP ${r.status})`);
       const d = await r.json();
-      if (!d.access_token) throw new GardenaError("Authentifizierung ohne Token");
+      if (!d.access_token) throw new GardenaError("Authentication returned no token");
       this.token = d.access_token;
       this.expires =
         Date.now() + Math.max(30, (d.expires_in || 3600) - 300) * 1000;
@@ -99,7 +99,7 @@ class GardenaClient extends EventEmitter {
         : null;
     if (!location)
       throw new GardenaError(
-        "Standort fehlt oder ist nicht eindeutig. locationId konfigurieren.",
+        "Location missing or ambiguous. Set locationId.",
       );
     this.locationId = location.id;
     const data = await this.request(
@@ -115,11 +115,11 @@ class GardenaClient extends EventEmitter {
         : null;
     if (!mower)
       throw new GardenaError(
-        "Mäher fehlt oder ist nicht eindeutig. deviceId konfigurieren.",
+        "Mower missing or ambiguous. Set deviceId.",
       );
     const dev = mower.relationships?.device?.data?.id;
     if (!dev || !mower.id)
-      throw new GardenaError("Geräte- oder Service-ID fehlt");
+      throw new GardenaError("Missing device or service ID");
     const common = all.find(
       (x) => x.type === "COMMON" && x.relationships?.device?.data?.id === dev,
     );
@@ -134,7 +134,7 @@ class GardenaClient extends EventEmitter {
     if (this.closed) return;
     const url = d?.data?.attributes?.url;
     if (!url || !url.startsWith("wss://"))
-      throw new GardenaError("Ungültige Gardena-WebSocket-Adresse");
+      throw new GardenaError("Invalid Gardena WebSocket URL");
     const ws = new this.WebSocket(url, {
       headers: {
         "Authorization-Provider": "husqvarna",
@@ -169,11 +169,11 @@ class GardenaClient extends EventEmitter {
           this.emit("update", this.services);
         }
       } catch {
-        this.emit("notice", "Ungültiges Gardena-Ereignis");
+        this.emit("notice", "Invalid Gardena event");
       }
     });
     ws.on("error", () =>
-      this.emit("notice", "Gardena-WebSocket-Verbindung fehlgeschlagen"),
+      this.emit("notice", "Gardena WebSocket connection failed"),
     );
     ws.on("close", () => {
       this.emit("disconnected");
@@ -198,7 +198,7 @@ class GardenaClient extends EventEmitter {
   }
   async start() {
     if (!this.clientId || !this.clientSecret)
-      throw new GardenaError("Application Key und Secret fehlen");
+      throw new GardenaError("Application key and secret are required");
     try {
       await this.discover();
       await this.connect();
@@ -211,9 +211,9 @@ class GardenaClient extends EventEmitter {
     return this.services.COMMON?.attributes?.rfLinkState?.value !== "ONLINE";
   }
   async command(on, seconds) {
-    if (this.closed || this.offline) throw new GardenaError("Mäher offline");
+    if (this.closed || this.offline) throw new GardenaError("Mower offline");
     const service = this.services.MOWER;
-    if (!service) throw new GardenaError("Mäher noch nicht verbunden");
+    if (!service) throw new GardenaError("Mower not connected yet");
     const commands = new Map([
       [
         true,
@@ -226,7 +226,7 @@ class GardenaClient extends EventEmitter {
       ],
       ["resume", ["start_automatic", { command: "START_DONT_OVERRIDE" }]],
     ]);
-    if (!commands.has(on)) throw new GardenaError("Unbekannter Befehl");
+    if (!commands.has(on)) throw new GardenaError("Unknown command");
     const [id, attributes] = commands.get(on);
     await this.request("PUT", `/command/${encodeURIComponent(service.id)}`, {
       data: {

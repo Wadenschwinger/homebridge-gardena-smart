@@ -1,10 +1,12 @@
 "use strict";
 const { GardenaClient, safeMessage } = require("./client");
-let hap;
+const { Vacuum, platform } = require("./vacuum");
+const alias = "GardenaSmart";
 class GardenaMower {
   constructor(log, config, api) {
+    const hap = api.hap;
     this.log = log;
-    this.name = config.name || "Mähroboter";
+    this.name = config.name || "Robot mower";
     this.duration = Number(config.mowingDurationSeconds ?? 10800);
     if (
       !Number.isInteger(this.duration) ||
@@ -13,7 +15,7 @@ class GardenaMower {
       this.duration % 60 !== 0
     )
       throw Error(
-        "mowingDurationSeconds muss ein Vielfaches von 60 zwischen 60 und 86400 sein",
+        "mowingDurationSeconds must be a multiple of 60 between 60 and 86400",
       );
     this.running = null;
     this.battery = null;
@@ -39,13 +41,13 @@ class GardenaMower {
         try {
           await this.client.command(value, this.duration);
         } catch (e) {
-          this.log.error("Mäherbefehl fehlgeschlagen: " + safeMessage(e));
+          this.log.error("Mower command failed: " + safeMessage(e));
           throw new hap.HapStatusError(
             hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
           );
         }
       });
-    this.batteryService = new hap.Service.Battery(`${this.name} Batterie`);
+    this.batteryService = new hap.Service.Battery(`${this.name} Battery`);
     this.batteryService
       .getCharacteristic(hap.Characteristic.BatteryLevel)
       .onGet(() => {
@@ -71,18 +73,18 @@ class GardenaMower {
     this.client.on("update", (s) => this.update(s));
     this.client.on("connected", () => {
       this.online = true;
-      this.log.info("Gardena-Ereignisstream verbunden");
+      this.log.info("Gardena event stream connected");
     });
     this.client.on("disconnected", () => {
       this.online = false;
-      this.log.warn("Gardena-Ereignisstream getrennt");
+      this.log.warn("Gardena event stream disconnected");
     });
     this.client.on("notice", (m) => this.log.warn(m));
     api.on("shutdown", () => this.client.stop());
     api.on("didFinishLaunching", () =>
       this.client
         .start()
-        .catch((e) => this.log.error("Gardena-Verbindung: " + safeMessage(e))),
+        .catch((e) => this.log.error("Gardena connection: " + safeMessage(e))),
     );
   }
   update(s) {
@@ -92,8 +94,8 @@ class GardenaMower {
       this.wasOffline = this.client.offline;
       this.log.info(
         this.wasOffline
-          ? "Mäher offline, Befehle gesperrt"
-          : "Mäher erreichbar",
+          ? "Mower offline, commands disabled"
+          : "Mower online",
       );
     }
     const act = a.activity?.value;
@@ -128,9 +130,23 @@ class GardenaMower {
     return [this.info, this.switch, this.batteryService];
   }
 }
+// Homebridge detects static and dynamic platforms by their instance methods.
+class GardenaPlatform {
+  constructor(log, config, api) {
+    const mode = config.mode ?? "switch";
+    if (mode === "vacuum") return new Vacuum(log, config, api, alias);
+    if (mode !== "switch") throw Error("mode must be switch or vacuum");
+    this.mower = new GardenaMower(log, config, api);
+  }
+
+  accessories(callback) {
+    callback([this.mower]);
+  }
+}
+
 module.exports = (api) => {
-  hap = api.hap;
+  api.registerPlatform(alias, GardenaPlatform);
+  // Preserve the original registration names for existing installations.
   api.registerAccessory("GardenaSmartMower", GardenaMower);
-  const { Vacuum, platform } = require("./vacuum");
   api.registerPlatform(platform, Vacuum);
 };

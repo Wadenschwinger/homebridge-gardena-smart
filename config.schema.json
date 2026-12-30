@@ -1,15 +1,34 @@
 {
-  "pluginAlias": "GardenaSmartMower",
-  "pluginType": "accessory",
+  "pluginAlias": "GardenaSmart",
+  "pluginType": "platform",
   "singular": false,
-  "headerDisplay": "Gardena smart system API v2. Das Einschalten startet eine zeitlich begrenzte Fahrt, Ausschalten parkt bis zum nächsten Termin.",
+  "headerDisplay": "Choose a HomeKit switch or a Matter robot vacuum. Turning on the switch can start the mower immediately. Remove any older entry for this mower before adding it here.",
   "schema": {
     "type": "object",
     "properties": {
+      "mode": {
+        "title": "Expose mower as",
+        "type": "string",
+        "default": "switch",
+        "oneOf": [
+          {
+            "title": "Simple switch (HomeKit)",
+            "enum": [
+              "switch"
+            ]
+          },
+          {
+            "title": "Robot vacuum (Matter)",
+            "enum": [
+              "vacuum"
+            ]
+          }
+        ]
+      },
       "name": {
         "title": "Name",
         "type": "string",
-        "default": "Mähroboter",
+        "default": "Robot mower",
         "required": true
       },
       "clientId": {
@@ -23,15 +42,26 @@
         "format": "password",
         "required": true
       },
-      "locationId": { "title": "Standort-ID (optional)", "type": "string" },
-      "deviceId": { "title": "Mäher-ID (optional)", "type": "string" },
+      "locationId": {
+        "title": "Location ID (optional)",
+        "type": "string"
+      },
+      "deviceId": {
+        "title": "Mower device ID (optional)",
+        "type": "string"
+      },
       "mowingDurationSeconds": {
-        "title": "Mähdauer in Sekunden",
+        "title": "Mowing duration in seconds",
         "type": "integer",
         "default": 10800,
         "minimum": 60,
         "maximum": 86400,
         "multipleOf": 60
+      },
+      "allowStart": {
+        "title": "Allow Matter to start or resume mowing (vacuum mode only)",
+        "type": "boolean",
+        "default": false
       }
     }
   }

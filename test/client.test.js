@@ -105,7 +105,7 @@ test("multiple mowers are rejected rather than controlled arbitrarily", async ()
             { type: "MOWER", id: "two" },
           ],
         };
-  await assert.rejects(c.discover(), /nicht eindeutig/);
+  await assert.rejects(c.discover(), /ambiguous/);
 });
 test("failed commands propagate HTTP status without leaking body", async () => {
   const { c } = fixture();

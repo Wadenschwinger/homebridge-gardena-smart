@@ -46,7 +46,7 @@ function snapshot({ MOWER, COMMON }, connected, paused = false) {
   };
 }
 class Vacuum {
-  constructor(log, c, api) {
+  constructor(log, c, api, alias = platform) {
     this.client = new GardenaClient({
       clientId: c.clientId,
       clientSecret: c.clientSecret,
@@ -90,7 +90,7 @@ class Vacuum {
         setImmediate(sync);
         return true;
       } catch {
-        log.warn("Gardena hat den Befehl nicht bestätigt");
+        log.warn("Gardena did not confirm the command");
         return false;
       } finally {
         this.busy = false;
@@ -129,11 +129,11 @@ class Vacuum {
     };
     const sync = () =>
       publish().catch(() =>
-        log.warn("Matter-Status konnte nicht aktualisiert werden"),
+        log.warn("Could not update Matter state"),
       );
     client.on("connected", () => {
       this.connected = true;
-      log.info("Gardena verbunden");
+      log.info("Connected to Gardena");
       sync();
     });
     client.on("disconnected", () => {
@@ -153,11 +153,11 @@ class Vacuum {
     client.on("notice", (msg) => log.warn(msg));
     api.on("shutdown", () => client.stop());
     api.on("didFinishLaunching", async () => {
-      if (!api.matter) return log.warn("Matter ist deaktiviert");
+      if (!api.matter) return log.warn("Matter is disabled");
       const s = state();
       const accessory = {
         UUID,
-        displayName: c.name || "Mähroboter",
+        displayName: c.name || "Robot mower",
         manufacturer: "GARDENA",
         model: "smart SILENO city",
         serialNumber: UUID.replaceAll("-", ""),
@@ -166,14 +166,14 @@ class Vacuum {
         handlers: this.handlers,
         clusters: {
           rvcRunMode: {
-            supportedModes: [mode("Bereit", 0, 16384), mode("Mähen", 1, 16385)],
+            supportedModes: [mode("Ready", 0, 16384), mode("Mow", 1, 16385)],
             ...s.rvcRunMode,
           },
           rvcCleanMode: {
             supportedModes: [
               mode("Standard", 0, 16385),
               {
-                ...mode("Kurz", 1, 16385),
+                ...mode("Quick", 1, 16385),
                 modeTags: [{ value: 16385 }, { value: 1 }],
               },
             ],
@@ -188,7 +188,7 @@ class Vacuum {
           powerSource: {
             status: 1,
             order: 0,
-            description: "Akku",
+            description: "Battery",
             batChargeLevel: 0,
             batReplacementNeeded: false,
             batReplaceability: 1,
@@ -197,7 +197,7 @@ class Vacuum {
         },
       };
       try {
-        await api.matter.registerPlatformAccessories(plugin, platform, [
+        await api.matter.registerPlatformAccessories(plugin, alias, [
           accessory,
         ]);
         this.registered = true;
