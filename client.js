@@ -32,6 +32,7 @@ class GardenaClient extends EventEmitter {
     this.expires = 0;
     this.services = {};
     this.closed = false;
+    this.streamReady = false;
     this.shutdown = new AbortController();
     this.delay = 300000;
   }
@@ -68,9 +69,10 @@ class GardenaClient extends EventEmitter {
     });
     return this.authPromise;
   }
-  async request(method, path, body) {
+  async request(method, path, body, beforeSend) {
     if (this.closed) throw new GardenaError("Client stopped");
     const token = await this.auth();
+    beforeSend?.();
     const r = await this.fetcher(API + path, {
       redirect: "error",
       method,
@@ -128,6 +130,8 @@ class GardenaClient extends EventEmitter {
     const common = all.find(
       (x) => x.type === "COMMON" && x.relationships?.device?.data?.id === dev,
     );
+    // A reconnect must never silently select a replacement device.
+    this.deviceId = dev;
     this.services = { MOWER: mower, COMMON: common };
     this.emit("update", this.services);
   }
@@ -149,10 +153,19 @@ class GardenaClient extends EventEmitter {
     });
     this.ws = ws;
     ws.on("open", () => {
+      if (this.closed || ws !== this.ws) return;
+      this.streamReady = true;
+      this.awaitingPong = false;
+      this.heartbeat = setInterval(() => this.checkHeartbeat(), 60000);
+      this.heartbeat.unref();
       this.delay = 300000;
       this.emit("connected");
     });
+    ws.on("pong", () => {
+      if (ws === this.ws) this.awaitingPong = false;
+    });
     ws.on("message", (buffer) => {
+      if (this.closed || ws !== this.ws) return;
       try {
         const msg = JSON.parse(buffer.toString());
         if (msg.data?.type === "WEBSOCKET_PING") {
@@ -165,6 +178,7 @@ class GardenaClient extends EventEmitter {
         }
         if (
           ["MOWER", "COMMON"].includes(msg.type) &&
+          msg.id &&
           this.services[msg.type]?.id === msg.id
         ) {
           this.services[msg.type].attributes = {
@@ -177,13 +191,40 @@ class GardenaClient extends EventEmitter {
         this.emit("notice", "Invalid Gardena event");
       }
     });
-    ws.on("error", () =>
-      this.emit("notice", "Gardena WebSocket connection failed"),
-    );
-    ws.on("close", () => {
+    ws.on("error", () => {
+      if (!this.closed && ws === this.ws) {
+        this.emit("notice", "Gardena WebSocket connection failed");
+        this.disconnect(ws);
+      }
+    });
+    ws.on("close", () => this.disconnect(ws));
+  }
+  checkHeartbeat() {
+    if (!this.streamReady || this.closed) return;
+    if (this.awaitingPong) {
+      this.emit("notice", "Gardena event stream timed out");
+      this.disconnect(this.ws);
+      return;
+    }
+    this.awaitingPong = true;
+    try {
+      this.ws.ping();
+    } catch {
+      this.disconnect(this.ws);
+    }
+  }
+  disconnect(ws) {
+    if (!ws || ws !== this.ws) return;
+    this.ws = undefined;
+    this.streamReady = false;
+    clearInterval(this.heartbeat);
+    this.heartbeat = undefined;
+    if (ws.terminate) ws.terminate();
+    else ws.close();
+    if (!this.closed) {
       this.emit("disconnected");
       this.schedule();
-    });
+    }
   }
   schedule(seconds = 0) {
     if (this.closed || this.timer) return;
@@ -219,6 +260,28 @@ class GardenaClient extends EventEmitter {
     if (this.closed || this.offline) throw new GardenaError("Mower offline");
     const service = this.services.MOWER;
     if (!service) throw new GardenaError("Mower not connected yet");
+    const stream = this.ws;
+    const checkReady = () => {
+      if (
+        this.closed ||
+        this.offline ||
+        !this.streamReady ||
+        this.ws !== stream ||
+        this.services.MOWER !== service
+      )
+        throw new GardenaError("Mower offline");
+      if (on === true || on === "resume") {
+        const { state, activity } = service.attributes || {};
+        if (
+          state?.value !== "OK" ||
+          typeof activity?.value !== "string" ||
+          !activity.value ||
+          activity.value === "NONE"
+        )
+          throw new GardenaError("Mower not ready to start");
+      }
+    };
+    checkReady();
     const commands = new Map([
       [
         true,
@@ -233,20 +296,24 @@ class GardenaClient extends EventEmitter {
     ]);
     if (!commands.has(on)) throw new GardenaError("Unknown command");
     const [id, attributes] = commands.get(on);
-    await this.request("PUT", `/command/${encodeURIComponent(service.id)}`, {
-      data: {
-        id,
-        type: "MOWER_CONTROL",
-        attributes,
+    await this.request(
+      "PUT",
+      `/command/${encodeURIComponent(service.id)}`,
+      {
+        data: {
+          id,
+          type: "MOWER_CONTROL",
+          attributes,
+        },
       },
-    });
+      checkReady,
+    );
   }
   stop() {
     this.closed = true;
     clearTimeout(this.timer);
     this.shutdown.abort();
-    if (this.ws?.terminate) this.ws.terminate();
-    else this.ws?.close();
+    this.disconnect(this.ws);
   }
 }
 module.exports = { GardenaClient, safeMessage };

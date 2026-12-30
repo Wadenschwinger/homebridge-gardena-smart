@@ -12,6 +12,7 @@ function snapshot({ MOWER, COMMON }, connected, paused = false) {
   const fault =
     !connected ||
     b.rfLinkState?.value !== "ONLINE" ||
+    typeof act !== "string" ||
     !act ||
     act === "NONE" ||
     ["ERROR", "UNAVAILABLE"].includes(a.state?.value);
@@ -117,6 +118,7 @@ class Vacuum {
         changeToMode: ({ newMode }) => {
           if (![0, 1].includes(newMode)) return { status: 1 };
           this.quick = newMode === 1;
+          sync();
           return { status: 0 };
         },
       },
@@ -128,11 +130,31 @@ class Vacuum {
     };
     const publish = async () => {
       if (!this.registered) return;
-      for (const [cluster, attrs] of Object.entries(state()))
+      const current = {
+        ...state(),
+        rvcCleanMode: { currentMode: this.quick ? 1 : 0 },
+      };
+      for (const [cluster, attrs] of Object.entries(current))
         await api.matter.updateAccessoryState(UUID, cluster, attrs);
     };
-    const sync = () =>
-      publish().catch(() => log.warn("Could not update Matter state"));
+    // Coalesce bursts while a prior snapshot is still being published.
+    let publishing = false;
+    let pending = false;
+    const sync = async () => {
+      pending = true;
+      if (publishing) return;
+      publishing = true;
+      try {
+        while (pending && !client.closed) {
+          pending = false;
+          await publish().catch(() =>
+            log.warn("Could not update Matter state"),
+          );
+        }
+      } finally {
+        publishing = false;
+      }
+    };
     client.on("connected", () => {
       this.connected = true;
       log.info("Connected to Gardena");
@@ -143,10 +165,10 @@ class Vacuum {
       sync();
     });
     client.on("update", () => {
+      const activity = client.services.MOWER?.attributes?.activity?.value;
       if (
-        client.services.MOWER?.attributes?.activity?.value?.startsWith(
-          "OK_CUTTING",
-        ) &&
+        typeof activity === "string" &&
+        activity.startsWith("OK_CUTTING") &&
         !this.busy
       )
         this.paused = false;

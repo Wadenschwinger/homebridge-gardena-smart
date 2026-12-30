@@ -54,21 +54,22 @@ class GardenaMower {
         }
       });
     this.batteryService = new hap.Service.Battery(`${this.name} Battery`);
+    const readBattery = (value) => {
+      if (value == null || !this.online || this.client.offline)
+        throw new hap.HapStatusError(
+          hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
+        );
+      return value;
+    };
     this.batteryService
       .getCharacteristic(hap.Characteristic.BatteryLevel)
-      .onGet(() => {
-        if (this.battery === null || !this.online || this.client.offline)
-          throw new hap.HapStatusError(
-            hap.HAPStatus.SERVICE_COMMUNICATION_FAILURE,
-          );
-        return this.battery;
-      });
+      .onGet(() => readBattery(this.battery));
     this.batteryService
       .getCharacteristic(hap.Characteristic.StatusLowBattery)
-      .onGet(() => (this.battery !== null && this.battery <= 20 ? 1 : 0));
+      .onGet(() => (readBattery(this.battery) <= 20 ? 1 : 0));
     this.batteryService
       .getCharacteristic(hap.Characteristic.ChargingState)
-      .onGet(() => (this.charging ? 1 : 0));
+      .onGet(() => (readBattery(this.charging) ? 1 : 0));
     this.client = new GardenaClient({
       clientId: config.clientId,
       clientSecret: config.clientSecret,
@@ -104,7 +105,7 @@ class GardenaMower {
       );
     }
     const act = a.activity?.value;
-    if (typeof act === "string") {
+    if (typeof act === "string" && act && act !== "NONE") {
       this.running = [
         "OK_CUTTING",
         "OK_CUTTING_TIMER_OVERRIDDEN",
@@ -117,6 +118,8 @@ class GardenaMower {
         hap.Characteristic.ChargingState,
         this.charging ? 1 : 0,
       );
+    } else {
+      this.running = this.charging = null;
     }
     const battery = b.batteryLevel?.value;
     if (typeof battery === "number" && Number.isFinite(battery)) {
@@ -129,6 +132,8 @@ class GardenaMower {
         hap.Characteristic.StatusLowBattery,
         this.battery <= 20 ? 1 : 0,
       );
+    } else {
+      this.battery = null;
     }
   }
   getServices() {

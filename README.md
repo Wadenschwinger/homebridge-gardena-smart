@@ -28,13 +28,13 @@ Back up your Homebridge configuration. Run the command that matches your install
 
 ```sh
 cd /homebridge
-npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.0/homebridge-gardena-smart-0.5.0.tgz
+npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.1/homebridge-gardena-smart-0.5.1.tgz
 ```
 
 **Global npm installation** — Use the same Node.js environment as Homebridge.
 
 ```sh
-npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.0/homebridge-gardena-smart-0.5.0.tgz
+npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.1/homebridge-gardena-smart-0.5.1.tgz
 ```
 
 Restart Homebridge. The installed package is called `homebridge-gardena-smart`.
@@ -98,6 +98,12 @@ Change the same entry to `"mode": "vacuum"`. For example, the following configur
 **Upgrading from the GitHub-only package (0.4.x or earlier)** — Back up your Homebridge configuration and keep your mower settings. Remove `homebridge-gardena-smart-personal` from the same environment where you installed it, then install `homebridge-gardena-smart`. Do not load both packages together. If your Homebridge plugin allowlist or child bridge refers to the previous package name, update it as well. Restart Homebridge and check the mower status before enabling automations. The plugin keeps the previous Matter device ID calculation, but a change in Homebridge registration can still require pairing again.
 
 Existing `GardenaSmartMower` accessories and `SilenoVacuum` platforms still work. To use the selector, replace the old entry with one `GardenaSmart` platform entry, keeping your credentials, IDs and duration. Remove the old entry before restarting to avoid duplicate controls. Check pairing and automations after switching modes.
+
+## Connection and start checks
+
+Both modes require an active event stream and an online radio link for commands. Starting or resuming also requires an OK mower state and a reported activity. If the mower reports a fault, you can still request parking while connected. Check the GARDENA app for the fault before trying again.
+
+The plugin checks the WebSocket every minute. A missing reply at the next check triggers a reconnect. During reconnects, the plugin keeps the same mower ID until Homebridge restarts. Set `deviceId` to keep that selection across restarts.
 
 ## Troubleshooting
 

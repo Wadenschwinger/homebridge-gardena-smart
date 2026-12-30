@@ -1,6 +1,6 @@
 {
   "name": "homebridge-gardena-smart",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Control GARDENA smart SILENO robotic lawn mowers with a HomeKit switch or Matter robot vacuum in Homebridge.",
   "main": "index.js",
   "engines": {

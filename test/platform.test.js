@@ -17,10 +17,13 @@ function setup() {
     setCharacteristic() {
       return this;
     }
-    getCharacteristic() {
+    getters = new Map();
+    getCharacteristic(key) {
+      this.key = key;
       return this;
     }
-    onGet() {
+    onGet(handler) {
+      this.getters.set(this.key, handler);
       return this;
     }
     updateCharacteristic() {
@@ -32,7 +35,13 @@ function setup() {
   }
   api.hap = {
     uuid: { generate: (seed) => seed },
-    Characteristic: {},
+    Characteristic: {
+      BatteryLevel: "level",
+      StatusLowBattery: "low",
+      ChargingState: "charging",
+    },
+    HapStatusError: Error,
+    HAPStatus: { SERVICE_COMMUNICATION_FAILURE: "offline" },
     Service: {
       Switch: Service,
       Battery: Service,
@@ -128,6 +137,48 @@ test("switch processes live activity and battery updates", () => {
   mower.client.emit("update", mower.client.services);
   assert.equal(mower.running, true);
   assert.equal(mower.battery, 73);
+  mower.online = true;
+  const getters = mower.batteryService.getters;
+  assert.equal(getters.get("level")(), 73);
+  assert.equal(getters.get("low")(), 0);
+  assert.equal(getters.get("charging")(), 0);
+  mower.online = false;
+  for (const get of getters.values()) assert.throws(get, /offline/);
+  mower.online = true;
+  mower.client.emit("update", {});
+  for (const get of getters.values()) assert.throws(get, /offline/);
   api.emit("shutdown");
   assert.equal(mower.client.shutdown.signal.aborted, true);
+});
+
+test("Matter reports Quick mode and caps the next run at 30 minutes", async () => {
+  const { api, Platform } = setup();
+  const updates = [];
+  api.matter = {
+    updateAccessoryState: async (_, cluster, attrs) =>
+      updates.push([cluster, attrs]),
+  };
+  const p = new Platform(
+    console,
+    { ...credentials, mode: "vacuum", allowStart: true },
+    api,
+  );
+  p.registered = p.connected = true;
+  p.client.services = {
+    MOWER: {
+      attributes: {
+        state: { value: "OK" },
+        activity: { value: "OK_CHARGING" },
+      },
+    },
+    COMMON: { attributes: { rfLinkState: { value: "ONLINE" } } },
+  };
+  const commands = [];
+  p.client.command = async (...args) => commands.push(args);
+  p.handlers.rvcCleanMode.changeToMode({ newMode: 1 });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(updates.at(-1), ["rvcCleanMode", { currentMode: 1 }]);
+  await p.handlers.rvcRunMode.changeToMode({ newMode: 1 });
+  assert.deepEqual(commands, [[true, 1800]]);
+  api.emit("shutdown");
 });

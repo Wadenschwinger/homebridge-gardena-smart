@@ -38,7 +38,10 @@ function fixture() {
             type: "MOWER",
             id: "mower:1",
             relationships: { device: { data: { id: "dev" } } },
-            attributes: { activity: { value: "OK_CHARGING" } },
+            attributes: {
+              activity: { value: "OK_CHARGING" },
+              state: { value: "OK" },
+            },
           },
           {
             type: "COMMON",
@@ -112,9 +115,11 @@ test("multiple mowers are rejected rather than controlled arbitrarily", async ()
 });
 test("failed commands propagate HTTP status without leaking body", async () => {
   const { c } = fixture();
-  await c.discover();
+  await c.start();
+  FakeSocket.last.emit("open");
   c.fetcher = async () => response({}, 403);
   await assert.rejects(c.command(true, 10800), /403/);
+  c.stop();
 });
 test("offline mower receives no commands", async () => {
   const client = new GardenaClient({ fetcher: assert.fail });
@@ -126,16 +131,15 @@ test("offline mower receives no commands", async () => {
     await assert.rejects(client.command(active, 3600), /offline/);
 });
 test("schedule pause, resume, dock and timed start", async () => {
-  const client = new GardenaClient({});
-  client.services = {
-    MOWER: { id: "test" },
-    COMMON: { attributes: { rfLinkState: { value: "ONLINE" } } },
-  };
+  const { c: client } = fixture();
+  await client.start();
+  FakeSocket.last.emit("open");
   const calls = [];
   client.request = async (method, path, body) =>
     calls.push(body.data.attributes);
   for (const op of ["pause", "resume", false, true])
     await client.command(op, 10800);
+  client.stop();
   assert.deepEqual(calls, [
     { command: "PARK_UNTIL_FURTHER_NOTICE" },
     { command: "START_DONT_OVERRIDE" },
@@ -162,7 +166,8 @@ test("unknown radio state and shutdown block commands", async () => {
 test("credentials never follow HTTP redirects and logs omit raw errors", async () => {
   const { safeMessage } = require("../client");
   const { c, requests } = fixture();
-  await c.discover();
+  await c.start();
+  FakeSocket.last.emit("open");
   for (const { opt } of requests) assert.equal(opt.redirect, "error");
   assert.doesNotMatch(safeMessage(new Error("private payload")), /private/);
   c.fetcher = async () => response({}, 401);
@@ -170,6 +175,7 @@ test("credentials never follow HTTP redirects and logs omit raw errors", async (
     safeMessage(error).includes("401"),
   );
   assert.equal(c.token, null);
+  c.stop();
 });
 
 test("shutdown during WebSocket setup prevents a late connection", async () => {
@@ -180,4 +186,87 @@ test("shutdown during WebSocket setup prevents a late connection", async () => {
   };
   await c.connect();
   assert.equal(c.ws, undefined);
+});
+
+test("reconnection never substitutes a different mower", async () => {
+  const { c } = fixture();
+  await c.discover();
+  c.request = async (_, path) =>
+    path === "/locations"
+      ? { data: [{ id: "loc" }] }
+      : {
+          included: [
+            {
+              type: "MOWER",
+              id: "other",
+              relationships: { device: { data: { id: "replacement" } } },
+            },
+          ],
+        };
+  await assert.rejects(c.discover(), /deviceId/);
+});
+
+test("a lost stream during token refresh cancels the pending start", async () => {
+  const { c, requests } = fixture();
+  await c.start();
+  const ws = FakeSocket.last;
+  ws.emit("open");
+  c.auth = async () => {
+    ws.emit("close");
+    return "test";
+  };
+  await assert.rejects(c.command(true, 60), /offline/);
+  assert.equal(
+    requests.some((r) => r.opt.method === "PUT"),
+    false,
+  );
+  c.stop();
+});
+
+test("faults and unknown status block starting but allow parking", async () => {
+  const { c, requests } = fixture();
+  await c.start();
+  FakeSocket.last.emit("open");
+  for (const value of ["ERROR", "UNAVAILABLE", undefined]) {
+    c.services.MOWER.attributes.state = { value };
+    await assert.rejects(c.command(true, 60), /not ready/);
+    await assert.rejects(c.command("resume"), /not ready/);
+  }
+  await c.command(false);
+  assert.equal(requests.filter((r) => r.opt.method === "PUT").length, 1);
+  c.stop();
+});
+
+test("silent sockets go offline, reconnect once and ignore late data", async () => {
+  const { c } = fixture();
+  await c.start();
+  const ws = FakeSocket.last;
+  let pings = 0;
+  ws.ping = () => {
+    pings++;
+  };
+  ws.terminate = () => ws.emit("close");
+  ws.emit("open");
+  c.checkHeartbeat();
+  ws.emit("pong");
+  c.checkHeartbeat();
+  assert.equal(pings, 2);
+  assert.equal(c.streamReady, true);
+  c.checkHeartbeat();
+  const retry = c.timer;
+  assert.ok(retry);
+  assert.equal(c.streamReady, false);
+  assert.equal(c.heartbeat, undefined);
+  ws.emit(
+    "message",
+    JSON.stringify({
+      type: "MOWER",
+      id: "mower:1",
+      attributes: { activity: { value: "OK_CUTTING" } },
+    }),
+  );
+  ws.emit("close");
+  assert.equal(c.timer, retry);
+  assert.equal(c.services.MOWER.attributes.activity.value, "OK_CHARGING");
+  c.stop();
 });
