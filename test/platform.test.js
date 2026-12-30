@@ -31,7 +31,7 @@ function setup() {
     }
   }
   api.hap = {
-    uuid: { generate: () => "test-id" },
+    uuid: { generate: (seed) => seed },
     Characteristic: {},
     Service: {
       Switch: Service,
@@ -64,7 +64,7 @@ test("vacuum mode registers only Matter and blocks start by default", async () =
   api.matter = {
     deviceTypes: { RoboticVacuumCleaner: "vacuum" },
     registerPlatformAccessories: async (plugin, alias, devices) => {
-      published = { alias, devices };
+      published = { plugin, alias, devices };
     },
   };
   const p = new Platform(console, { ...credentials, mode: "vacuum" }, api);
@@ -72,7 +72,12 @@ test("vacuum mode registers only Matter and blocks start by default", async () =
   assert.equal(p.accessories, undefined);
   p.client.start = async () => {};
   await api.listeners("didFinishLaunching")[0]();
+  assert.equal(published.plugin, require("../package.json").name);
   assert.equal(published.alias, schema.pluginAlias);
+  assert.equal(
+    published.devices[0].UUID,
+    "homebridge-gardena-smart-personal:single",
+  );
   assert.equal(published.devices.length, 1);
   assert.equal(published.devices[0].deviceType, "vacuum");
   p.connected = true;

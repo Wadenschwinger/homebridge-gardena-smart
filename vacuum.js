@@ -1,6 +1,8 @@
 "use strict";
 const { GardenaClient, safeMessage } = require("./client");
 const plugin = require("./package.json").name;
+// Keep existing Matter UUIDs stable across the npm package rename.
+const uuidNamespace = "homebridge-gardena-smart-personal";
 const platform = "SilenoVacuum";
 const mode = (label, mode, value) => ({ label, mode, modeTags: [{ value }] });
 function snapshot({ MOWER, COMMON }, connected, paused = false) {
@@ -56,7 +58,9 @@ class Vacuum {
     });
     const client = this.client;
     this.connected = false;
-    const UUID = api.hap.uuid.generate(plugin + ":" + (c.deviceId || "single"));
+    const UUID = api.hap.uuid.generate(
+      uuidNamespace + ":" + (c.deviceId || "single"),
+    );
     const state = () => snapshot(client.services, this.connected, this.paused);
     const command = async (on) => {
       if (

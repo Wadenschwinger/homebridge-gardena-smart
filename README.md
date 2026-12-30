@@ -20,7 +20,7 @@ Sign in to the [Husqvarna Developer Portal](https://developer.husqvarnagroup.clo
 
 ## Install
 
-In the Homebridge web UI, open **Plugins** and search for `homebridge-gardena-smart-personal`. If it appears, select **Install** and continue to [Configure](#configure). If the package is unavailable in search, install the [GitHub Release](https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/latest) manually.
+In the Homebridge web UI, open **Plugins** and search for `homebridge-gardena-smart`. If it appears, select **Install** and continue to [Configure](#configure). If the package is unavailable in search, install the [GitHub Release](https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/latest) manually.
 
 Back up your Homebridge configuration. Run the command that matches your installation.
 
@@ -28,16 +28,16 @@ Back up your Homebridge configuration. Run the command that matches your install
 
 ```sh
 cd /homebridge
-npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.4.1/homebridge-gardena-smart-personal-0.4.1.tgz
+npm install --save https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.0/homebridge-gardena-smart-0.5.0.tgz
 ```
 
 **Global npm installation** — Use the same Node.js environment as Homebridge.
 
 ```sh
-npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.4.1/homebridge-gardena-smart-personal-0.4.1.tgz
+npm install -g https://github.com/Wadenschwinger/homebridge-gardena-smart/releases/download/v0.5.0/homebridge-gardena-smart-0.5.0.tgz
 ```
 
-Restart Homebridge. The installed package is called `homebridge-gardena-smart-personal`.
+Restart Homebridge. The installed package is called `homebridge-gardena-smart`.
 
 ## Configure
 
@@ -94,6 +94,8 @@ Change the same entry to `"mode": "vacuum"`. For example, the following configur
 | `deviceId` | For multiple mowers, use `relationships.device.data.id` from the matching `MOWER` entry in `GET /locations/{locationId}`. |
 
 ### Upgrade or change modes
+
+**Upgrading from the GitHub-only package (0.4.x or earlier)** — Back up your Homebridge configuration and keep your mower settings. Remove `homebridge-gardena-smart-personal` from the same environment where you installed it, then install `homebridge-gardena-smart`. Do not load both packages together. If your Homebridge plugin allowlist or child bridge refers to the previous package name, update it as well. Restart Homebridge and check the mower status before enabling automations. The plugin keeps the previous Matter device ID calculation, but a change in Homebridge registration can still require pairing again.
 
 Existing `GardenaSmartMower` accessories and `SilenoVacuum` platforms still work. To use the selector, replace the old entry with one `GardenaSmart` platform entry, keeping your credentials, IDs and duration. Remove the old entry before restarting to avoid duplicate controls. Check pairing and automations after switching modes.
 
